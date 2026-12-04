@@ -7,6 +7,8 @@
 	import { loadGoogleMaps } from '$lib/utils/googleMaps';
 	import DependentFields from './DependentFields.svelte';
 	import SurveyFields from './SurveyFields.svelte';
+	import TagRemarksField from './TagRemarksField.svelte';
+	import { invalidateTagRemarkSuggestions } from '$lib/utils/tagRemarkSuggestions';
 	import { surveyFrom, emptySurvey } from '$lib/utils/householdOptions';
 	import { canTagHouseholds } from '$lib/utils/roles';
 	import { psgcCodesForName } from '$lib/utils/psgc';
@@ -29,6 +31,8 @@
 
 	const isFocused = true;
 	let isSubmitting = false;
+	// Free-text note on the tag, edited alongside it.
+	let tagRemarks = data.tagRemarks ?? '';
 	let isLoading = true;
 	let isInitializing = true;
 	// Optional census-style survey fields, prefilled from the record.
@@ -228,6 +232,9 @@
 					latitude: data.latitude,
 					longitude: data.longitude,
 					tag: data.tag,
+					// Only taggers hold (and may change) the remarks; for everyone else
+					// the key is omitted and the server leaves the stored value alone.
+					tagRemarks: canTag ? tagRemarks : undefined,
 					// Optimistic concurrency token — the version we loaded.
 					expectedUpdatedAt: data.updatedAt,
 					...survey
@@ -237,6 +244,7 @@
 			const result = await response.json();
 
 			if (response.ok) {
+				if (canTag) invalidateTagRemarkSuggestions();
 				// Refresh the barangay store (used by the barangay detail pages) and
 				// let the parent page refresh its own list.
 				await barangayStore.refresh();
@@ -285,6 +293,9 @@
 				</label>
 			{/if}
 		</div>
+		{#if canTag}
+			<TagRemarksField bind:value={tagRemarks} disabled={isSubmitting} />
+		{/if}
 		<label class="label">
 			<span>Household Code</span>
 			<div class="input-group input-group-divider grid-cols-[auto_1fr]">

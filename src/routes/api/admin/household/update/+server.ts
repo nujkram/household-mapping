@@ -79,10 +79,16 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 		// encoderTagging setting is on. For everyone else the field is silently
 		// left untouched — a rejected tag must never fail an otherwise-valid
 		// household edit. Fresh read: this is an enforcement point, not a render.
-		// `data.tag &&` short-circuits first, so a submit carrying no tag costs no
-		// settings read.
-		if (data.tag && canTagHouseholds(locals.user.role, await encoderTaggingEnabled({ fresh: true })))
-			set.tag = data.tag;
+		// The condition short-circuits first, so a submit carrying neither a tag nor
+		// remarks costs no settings read.
+		// The tag remarks ride on the same permission as the tag itself.
+		if (
+			(data.tag || data.tagRemarks !== undefined) &&
+			canTagHouseholds(locals.user.role, await encoderTaggingEnabled({ fresh: true }))
+		) {
+			if (data.tag) set.tag = data.tag;
+			if (data.tagRemarks !== undefined) set.tagRemarks = data.tagRemarks;
+		}
 
 		// Optimistic concurrency: only write if updatedAt still matches what the
 		// client loaded. Prevents one editor silently clobbering another's save.

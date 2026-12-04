@@ -32,6 +32,7 @@
 	import Update from '$lib/components/forms/household/Update.svelte';
 	import HouseholdMappingForm from '$lib/components/forms/mapping/HouseholdMappingForm.svelte';
 	import AddGrant from '$lib/components/forms/household/AddGrant.svelte';
+	import TagRemarksDialog from '$lib/components/forms/household/TagRemarksDialog.svelte';
 	import ServiceCreate from '$lib/components/forms/service/Create.svelte';
 	import ServiceUpdate from '$lib/components/forms/service/Update.svelte';
 	import { serviceCategoryLabels } from '$lib/utils/serviceOptions';
@@ -49,6 +50,8 @@
 	// Aggregation results are driver `Document`s; this app uses string _ids.
 	$: household = data.household as any;
 	$: tagConfig = getTagConfig(household.tag);
+	// Tag + remarks dialog; the page reloads its data after a save.
+	let showTagDialog = false;
 	$: hasLocation = Boolean(household.latitude && household.longitude);
 
 	// drawer settings
@@ -320,7 +323,14 @@
 			<h1 class="h2 flex items-center gap-3">
 				{household.fullName || 'Unnamed Household'}
 				{#if canTag}
-					<span class="badge {tagConfig.swatchClass} text-white">{tagConfig.label}</span>
+					<button
+						type="button"
+						class="badge {tagConfig.swatchClass} text-white"
+						title="Change tag and remarks"
+						on:click={() => (showTagDialog = true)}
+					>
+						{tagConfig.label} ✎
+					</button>
 				{/if}
 			</h1>
 			<div class="btn-group variant-filled">
@@ -337,6 +347,12 @@
 		</header>
 
 		<section class="p-4 space-y-6">
+			{#if canTag && household.tagRemarks}
+				<p class="text-sm">
+					<span class="font-bold">Tag remarks:</span>
+					<span class="whitespace-pre-line">{household.tagRemarks}</span>
+				</p>
+			{/if}
 			{#if parentHousehold}
 				<!-- This record is one family within another household's dwelling -->
 				<div class="card variant-soft p-3 flex flex-wrap items-center gap-2">
@@ -843,3 +859,14 @@
 		<ServiceUpdate data={selectedService} {drawerStore} onSuccess={() => invalidateAll()} />
 	{/if}
 </Drawer>
+
+{#if showTagDialog}
+	<TagRemarksDialog
+		{household}
+		onSaved={(saved) => {
+			showToast(toastStore, `Saved tag ${saved.tag}`, true);
+			invalidateAll();
+		}}
+		onClose={() => (showTagDialog = false)}
+	/>
+{/if}

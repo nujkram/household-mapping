@@ -9,6 +9,7 @@
 	import Update from '$lib/components/forms/household/Update.svelte';
 	import HouseholdMappingForm from '$lib/components/forms/mapping/HouseholdMappingForm.svelte';
 	import AddGrant from '$lib/components/forms/household/AddGrant.svelte';
+	import TagRemarksDialog from '$lib/components/forms/household/TagRemarksDialog.svelte';
 	import ServiceCreate from '$lib/components/forms/service/Create.svelte';
 	import TableSkeleton from '$lib/components/common/TableSkeleton.svelte';
 	import { debounce } from '$lib/utils/debounce';
@@ -210,6 +211,9 @@
 			if (!response.ok) {
 				throw new Error(result.error || 'Failed to update tag');
 			}
+			// Keep the row's version in step, so editing it next doesn't hit a
+			// false "changed by someone else" conflict.
+			patchHousehold(household._id, { updatedAt: result.updatedAt ?? household.updatedAt });
 			showToast(toastStore, `Successfully tagged as ${tag}`, true);
 		} catch (error) {
 			// Roll back the optimistic change.
@@ -233,6 +237,30 @@
 	const chooseTag = (household: Household, tag: 'APIN' | 'KONTRA' | 'UNTAGGED') => {
 		openTagFor = null;
 		handleSetTag(household, tag);
+	};
+
+	const patchHousehold = (id: string, patch: Partial<Household>) => {
+		data.households = data.households.map((h) => (h._id === id ? { ...h, ...patch } : h));
+	};
+
+	// Tag + remarks dialog (the menu's "Remarks…" item).
+	let remarksFor: Household | null = null;
+	const openRemarks = (household: Household) => {
+		openTagFor = null;
+		remarksFor = household;
+	};
+	const onRemarksSaved = (saved: {
+		tag: 'APIN' | 'KONTRA' | 'UNTAGGED';
+		tagRemarks: string;
+		updatedAt?: string;
+	}) => {
+		if (!remarksFor) return;
+		patchHousehold(remarksFor._id, {
+			tag: saved.tag,
+			tagRemarks: saved.tagRemarks,
+			updatedAt: saved.updatedAt ?? remarksFor.updatedAt
+		});
+		showToast(toastStore, `Saved tag ${saved.tag}`, true);
 	};
 
 	// Re-run the server load after a create/update so the table reflects it.
@@ -457,9 +485,26 @@
 													>
 														UNTAGGED
 													</button>
+													<button
+														role="menuitem"
+														class="w-full px-4 py-2 text-left whitespace-nowrap border-t border-surface-500/30 hover:bg-surface-400 variant-filled-surface"
+														on:click|stopPropagation={() => openRemarks(household)}
+													>
+														Remarks…
+													</button>
 												</div>
 											{/if}
 										</div>
+										{#if household.tagRemarks}
+											<button
+												type="button"
+												class="block max-w-[180px] truncate text-left text-xs opacity-70 mt-1 hover:underline"
+												title={household.tagRemarks}
+												on:click|stopPropagation={() => openRemarks(household)}
+											>
+												{household.tagRemarks}
+											</button>
+										{/if}
 									</td>
 								{/if}
 								{#if canGrant}
@@ -590,6 +635,16 @@
 		/>
 	{/if}
 </Drawer>
+
+{#if remarksFor}
+	{#key remarksFor._id}
+		<TagRemarksDialog
+			household={remarksFor}
+			onSaved={onRemarksSaved}
+			onClose={() => (remarksFor = null)}
+		/>
+	{/key}
+{/if}
 
 <style>
 	.dropdown {

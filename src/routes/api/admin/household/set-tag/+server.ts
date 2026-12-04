@@ -4,13 +4,16 @@ import clientPromise from '$lib/server/mongo';
 import { canTagHouseholds } from '$lib/utils/roles';
 import { encoderMayAccessBarangay } from '$lib/server/clusterAccess';
 import { getSettings } from '$lib/server/settings';
+import { TAG_REMARKS_MAX } from '$lib/utils/tagHelper';
 
 // Define the valid tag values
 type HouseholdTag = 'APIN' | 'KONTRA' | 'UNTAGGED';
 
 export const POST: RequestHandler = async ({ request, locals }) => {
 	try {
-		const { householdId, tag } = await request.json();
+		// `remarks` is optional: absent leaves the stored remarks untouched, a
+		// string (including '') replaces them.
+		const { householdId, tag, remarks } = await request.json();
 
 		// Real HTTP status codes so callers' `response.ok` checks work.
 		//
@@ -43,6 +46,20 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 			);
 		}
 
+		let tagRemarks: string | undefined;
+		if (remarks !== undefined && remarks !== null) {
+			if (typeof remarks !== 'string') {
+				return json({ error: 'Remarks must be text' }, { status: 400 });
+			}
+			tagRemarks = remarks.trim();
+			if (tagRemarks.length > TAG_REMARKS_MAX) {
+				return json(
+					{ error: `Remarks must be ${TAG_REMARKS_MAX} characters or fewer` },
+					{ status: 400 }
+				);
+			}
+		}
+
 		const db = await clientPromise();
 		const collection = db.collection('households');
 
@@ -58,17 +75,26 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 			return json({ error: 'This household is outside your assigned cluster' }, { status: 403 });
 		}
 
-		const result = await collection.updateOne(
-			{ _id: householdId },
-			{ $set: { tag: tag || 'UNTAGGED', updatedAt: new Date(), updatedBy: user._id } }
-		);
+		const updatedAt = new Date();
+		const set: Record<string, unknown> = { updatedAt, updatedBy: user._id };
+		// A remarks-only save (no `tag` sent) must not reset the tag to UNTAGGED.
+		const changesTag = tag !== undefined || tagRemarks === undefined;
+		if (changesTag) set.tag = tag || 'UNTAGGED';
+		if (tagRemarks !== undefined) set.tagRemarks = tagRemarks;
+
+		const result = await collection.updateOne({ _id: householdId }, { $set: set });
 
 		if (result.matchedCount === 0) {
 			return json({ error: 'Household not found' }, { status: 404 });
 		}
 
 		return json({
-			message: `Household tagged as ${tag || 'UNTAGGED'} successfully`
+			message: changesTag
+				? `Household tagged as ${set.tag} successfully`
+				: 'Tag remarks saved successfully',
+			// Echoed so the caller can keep its row (and its optimistic-concurrency
+			// token) in step without refetching.
+			updatedAt: updatedAt.toISOString()
 		});
 	} catch (error) {
 		console.error('Error updating household tag:', error);

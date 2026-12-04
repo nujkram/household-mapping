@@ -39,6 +39,8 @@ export type Household = {
 	latitude: string;
 	longitude: string;
 	tag?: 'APIN' | 'KONTRA' | 'UNTAGGED';
+	/** Free-text note explaining the tag. Only sent to users who may tag. */
+	tagRemarks?: string;
 	grants?: HouseholdGrant[];
 	/** Head-of-family remarks (paper form). */
 	remarks?: string;

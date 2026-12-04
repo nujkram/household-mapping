@@ -1,4 +1,5 @@
 import clientPromise from '$lib/server/mongo';
+import { canTagHouseholds } from '$lib/utils/roles';
 
 /**
  * The one settings document. A fixed _id makes the read a primary-key lookup
@@ -117,6 +118,20 @@ export const encoderTaggingEnabled = async (opts?: { fresh?: boolean }): Promise
 /** Same, for the TAGGER role. */
 export const taggerTaggingEnabled = async (opts?: { fresh?: boolean }): Promise<boolean> =>
 	(await getSettings(opts)).taggerTagging;
+
+/**
+ * Whether this user may currently view and set the political tag. For RENDER
+ * decisions (what a loader sends down) this reads through the cache. Endpoints
+ * that enforce the switch on a write pass `{ fresh: true }`.
+ */
+export const userMayTag = async (
+	user: { role?: string | null } | null | undefined,
+	opts?: { fresh?: boolean }
+): Promise<boolean> => {
+	if (!user) return false;
+	const settings = await getSettings(opts);
+	return canTagHouseholds(user.role, settings.encoderTagging, settings.taggerTagging);
+};
 
 /**
  * Drop this instance's cached copy. Called immediately after a settings write

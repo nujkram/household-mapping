@@ -1,5 +1,6 @@
 import { json } from '@sveltejs/kit';
 import { z } from 'zod';
+import { TAG_REMARKS_MAX } from '$lib/utils/tagHelper';
 
 // --- Reusable field helpers -------------------------------------------------
 
@@ -187,6 +188,8 @@ export const householdInsertSchema = householdBaseSchema;
 export const householdUpdateSchema = householdBaseSchema.extend({
 	_id: z.string().min(1),
 	tag: z.enum(['APIN', 'KONTRA', 'UNTAGGED']).optional(),
+	// Free-text note on the tag. Absent = leave the stored value untouched.
+	tagRemarks: z.string().trim().max(TAG_REMARKS_MAX).optional(),
 	// CSV-imported households have no coordinates yet; updating them (e.g. to
 	// fix a name or set a tag) must not require a location.
 	latitude: z.string().trim().optional().default(''),
