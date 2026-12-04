@@ -4,6 +4,7 @@ import clientPromise from '$lib/server/mongo';
 import { scopedClusterFor, allowedBarangayIdsFor } from '$lib/server/clusterAccess';
 import { resolveClusterId, isClusterId, normalizeScopeMode } from '$lib/utils/clusters';
 import { isScopedRole } from '$lib/utils/roles';
+import { userMayTag } from '$lib/server/settings';
 
 const DEFAULT_LIMIT = 20;
 
@@ -96,6 +97,12 @@ export const load: PageServerLoad = async ({ url, locals }) => {
 		]);
 
 		const barangayMap = new Map(allBarangays.map((b: any) => [b._id, b.name] as [string, string]));
+
+		// Tag remarks are free text about the political tag: only users who may
+		// tag ever receive them.
+		if (!(await userMayTag(locals.user))) {
+			for (const h of households) delete (h as Record<string, unknown>).tagRemarks;
+		}
 
 		// Multi-family dwellings: how many other families live in each listed
 		// household (one indexed query for the visible page).

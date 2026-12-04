@@ -5,6 +5,7 @@
 	import { page } from '$app/stores';
 	import { debounce } from '$lib/utils/debounce';
 	import { canTagHouseholds } from '$lib/utils/roles';
+	import TagRemarksDialog from '$lib/components/forms/household/TagRemarksDialog.svelte';
 
 	export let data: Household[] = [];
 	export let handleClickView: (item: Household) => void;
@@ -62,6 +63,10 @@
 
 			const result = await response.json();
 			if (response.ok) {
+				// Keep the row's version in step with the server.
+				data = data.map((h) =>
+					h._id === household._id ? { ...h, updatedAt: result.updatedAt ?? h.updatedAt } : h
+				);
 				// Close dropdown
 				isDropdownOpen = false;
 				selectedHousehold = null;
@@ -86,6 +91,36 @@
 			isProcessing = false;
 		}
 	}
+
+	// Tag + remarks dialog (the menu's "Remarks…" item).
+	let remarksFor: Household | null = null;
+	const openRemarks = (household: Household) => {
+		isDropdownOpen = false;
+		selectedHousehold = null;
+		remarksFor = household;
+	};
+	const onRemarksSaved = (saved: {
+		tag: 'APIN' | 'KONTRA' | 'UNTAGGED';
+		tagRemarks: string;
+		updatedAt?: string;
+	}) => {
+		const id = remarksFor?._id;
+		if (!id) return;
+		data = data.map((h) =>
+			h._id === id
+				? {
+						...h,
+						tag: saved.tag,
+						tagRemarks: saved.tagRemarks,
+						updatedAt: saved.updatedAt ?? h.updatedAt
+					}
+				: h
+		);
+		toastStore.trigger({
+			message: `Saved tag ${saved.tag}`,
+			background: 'variant-filled-success'
+		});
+	};
 
 	// Close dropdown when clicking outside
 	function handleClickOutside(event: MouseEvent) {
@@ -203,9 +238,25 @@
 										>
 											Untag
 										</button>
+										<button
+											class="w-full px-4 py-2 text-left whitespace-nowrap border-t border-surface-500/30 hover:bg-surface-hover-token"
+											on:click|stopPropagation={() => openRemarks(item)}
+										>
+											Remarks…
+										</button>
 									</div>
 								{/if}
 							</div>
+							{#if item.tagRemarks}
+								<button
+									type="button"
+									class="block max-w-[180px] truncate text-left text-xs opacity-70 mt-1 hover:underline"
+									title={item.tagRemarks}
+									on:click|stopPropagation={() => openRemarks(item)}
+								>
+									{item.tagRemarks}
+								</button>
+							{/if}
 						</td>
 					{/if}
 					<td>
@@ -225,3 +276,13 @@
 		</tbody>
 	</table>
 </div>
+
+{#if remarksFor}
+	{#key remarksFor._id}
+		<TagRemarksDialog
+			household={remarksFor}
+			onSaved={onRemarksSaved}
+			onClose={() => (remarksFor = null)}
+		/>
+	{/key}
+{/if}

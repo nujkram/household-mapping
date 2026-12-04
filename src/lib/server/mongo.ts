@@ -52,6 +52,8 @@ const ensureIndexes = async (db: Db): Promise<void> => {
 		['households', { isActive: 1, updatedAt: -1 }],
 		['households', { isActive: 1, fullName: 1 }],
 		['households', { tag: 1 }],
+		// Quick-pick tag remarks: only the few rows that carry one are indexed.
+		['households', { tagRemarks: 1 }, { partialFilterExpression: { tagRemarks: { $gt: '' } } }],
 		// Numeric coordinate mirror for indexed viewport/bounds queries.
 		['households', { lat: 1, lng: 1 }],
 		// Human-readable household code is unique WHEN SET. Partial filter skips the

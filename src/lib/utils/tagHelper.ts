@@ -2,6 +2,11 @@ export type HouseholdTag = 'APIN' | 'KONTRA' | 'UNTAGGED';
 
 export const TAG_VALUES: HouseholdTag[] = ['APIN', 'KONTRA', 'UNTAGGED'];
 
+/** Longest free-text remark that may be stored alongside a tag. */
+export const TAG_REMARKS_MAX = 300;
+/** Remarks longer than this are never offered as quick-pick badges. */
+export const TAG_REMARK_BADGE_MAX = 60;
+
 type TagConfig = {
 	label: HouseholdTag;
 	color: string;

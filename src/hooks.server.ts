@@ -36,6 +36,8 @@ const ROUTE_ROLES: [prefix: string, roles: Role[]][] = [
 	// Encoders are admitted here; whether they may ACTUALLY tag depends on the
 	// app-wide encoderTagging setting, enforced inside the handler.
 	['/api/admin/household/set-tag', TAG_SETTERS],
+	// Quick-pick list of remarks already used on tags; same gate as tagging.
+	['/api/admin/household/tag-remarks', TAG_SETTERS],
 	['/api/admin/household/insert', HOUSEHOLD_EDITORS],
 	['/api/admin/household/update', HOUSEHOLD_EDITORS],
 	['/api/admin/household/list', HOUSEHOLD_LINKERS],

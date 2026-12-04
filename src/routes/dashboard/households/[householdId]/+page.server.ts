@@ -2,6 +2,7 @@ import { error } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
 import clientPromise from '$lib/server/mongo';
 import { encoderMayAccessBarangay } from '$lib/server/clusterAccess';
+import { userMayTag } from '$lib/server/settings';
 
 export const load: PageServerLoad = async ({ params, locals }) => {
 	const db = await clientPromise();
@@ -48,6 +49,10 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 		throw error(403, 'This household is outside your assigned cluster');
 	}
 
+	// Tag remarks are free text about the political tag: only users who may tag
+	// ever receive them.
+	if (!(await userMayTag(locals.user))) delete household.tagRemarks;
+
 	// Patient-service records recorded against this household.
 	const familyProjection = {
 		projection: { _id: 1, fullName: 1, tag: 1, dependents: 1, dependentDetails: 1 }
@@ -66,9 +71,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 			.toArray(),
 		// The dwelling this family lives in, if it's a member of another household.
 		household.parentHouseholdId
-			? db
-					.collection('households')
-					.findOne({ _id: household.parentHouseholdId }, familyProjection)
+			? db.collection('households').findOne({ _id: household.parentHouseholdId }, familyProjection)
 			: null
 	]);
 
